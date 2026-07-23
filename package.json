@@ -30,6 +30,8 @@
     "three": "latest"
   },
   "devDependencies": {
+    "@emnapi/core": "^1.11.2",
+    "@emnapi/runtime": "^1.11.2",
     "@eslint/js": "latest",
     "@tailwindcss/vite": "latest",
     "@types/node": "latest",

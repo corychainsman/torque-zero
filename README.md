@@ -121,6 +121,6 @@ The browser application incorporates the following projects and credits their au
 
 ### Development and deployment tooling
 
-[Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/), [ESLint](https://eslint.org/), [Emscripten](https://emscripten.org/), [CMake](https://cmake.org/), and [GitHub Actions/Pages](https://pages.github.com/) provide the development, verification, WebAssembly, and static deployment toolchain. Their code is not presented as original Torque Zero work.
+[Vite](https://vite.dev/), [TypeScript](https://www.typescriptlang.org/), [ESLint](https://eslint.org/), [Emscripten](https://emscripten.org/), [CMake](https://cmake.org/), [emnapi](https://github.com/toyobayashi/emnapi), and [GitHub Actions/Pages](https://pages.github.com/) provide the development, verification, WebAssembly/N-API compatibility, and static deployment toolchain. Their code is not presented as original Torque Zero work.
 
 The visual presentation is an original homage to the speed, color, and low-horizon perspective of 16-bit futuristic racers. No artwork, code, or audio from F-Zero is included.
