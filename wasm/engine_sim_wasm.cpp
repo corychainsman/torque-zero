@@ -38,16 +38,16 @@ struct EngineSoundModel {
         double requestedGain,
         double requestedIgnitionTimingDegrees,
         double requestedVolumetricEfficiency) {
-        const int nextCylinders = std::clamp(requestedCylinders, 1, 12);
+        const int nextCylinders = std::clamp(requestedCylinders, 1, 24);
         if (initialized && nextCylinders != cylinders) {
             synthesizer.destroy();
             initialized = false;
         }
 
         cylinders = nextCylinders;
-        displacementCubicInches = std::clamp(requestedDisplacementCubicInches, 30.0, 600.0);
-        compressionRatio = std::clamp(requestedCompressionRatio, 6.0, 16.0);
-        exhaustLengthInches = std::clamp(requestedExhaustLengthInches, 8.0, 80.0);
+        displacementCubicInches = std::clamp(requestedDisplacementCubicInches, 30.0, 3000.0);
+        compressionRatio = std::clamp(requestedCompressionRatio, 6.0, 30.0);
+        exhaustLengthInches = std::clamp(requestedExhaustLengthInches, 8.0, 120.0);
         pulseWidthDegrees = std::clamp(requestedPulseWidthDegrees, 8.0, 90.0);
         resonance = std::clamp(requestedResonance, 0.0, 0.98);
         mechanicalNoise = std::clamp(requestedMechanicalNoise, 0.0, 0.5);
@@ -60,7 +60,10 @@ struct EngineSoundModel {
             parameters.inputChannelCount = cylinders;
             parameters.inputBufferSize = 8192;
             parameters.audioBufferSize = 8192;
-            parameters.inputSampleRate = static_cast<float>(sampleRate);
+            // The synthesizer may be rebuilt when a new engine changes the
+            // cylinder count. Preserve the independently selected simulation
+            // rate instead of silently reverting its input to the audio rate.
+            parameters.inputSampleRate = static_cast<float>(simulationFrequency);
             parameters.audioSampleRate = static_cast<float>(sampleRate);
             parameters.initialAudioParameters.volume = static_cast<float>(gain);
             parameters.initialAudioParameters.convolution = 0.0f;
@@ -95,21 +98,29 @@ struct EngineSoundModel {
         throttle = std::clamp(nextThrottle, 0.0, 1.0);
     }
 
+    void setSimulationFrequency(double frequency) {
+        simulationFrequency = std::clamp(frequency, 400.0, 400000.0);
+        synthesizer.setInputSampleRate(simulationFrequency);
+    }
+
     int render(int frames) {
         frames = std::clamp(frames, 1, 4096);
         output.resize(frames);
 
-        const double revolutionsPerSample = (rpm / 60.0) / sampleRate;
+        inputFrameAccumulator += frames * simulationFrequency / sampleRate;
+        const int simulationFrames = static_cast<int>(inputFrameAccumulator);
+        inputFrameAccumulator -= simulationFrames;
+        const double revolutionsPerSample = (rpm / 60.0) / simulationFrequency;
         const double cycleAdvance = revolutionsPerSample * 0.5;
         const double pulseSigma = std::max(0.004, pulseWidthDegrees / 720.0 / 2.355);
         const double displacementScale = std::sqrt(displacementCubicInches / 122.0);
         const double compressionScale = std::pow(compressionRatio / 10.0, 1.35);
         const double limiter = rpm >= redline ? 0.18 : 1.0;
         const double combustion = (0.15 + 0.85 * throttle) * limiter * std::sqrt(volumetricEfficiency);
-        const double exhaustDelay = exhaustLengthInches / 13500.0 * sampleRate;
+        const double exhaustDelay = exhaustLengthInches / 13500.0 * simulationFrequency;
         const double decay = std::pow(resonance, 1.0 / std::max(1.0, exhaustDelay));
 
-        for (int frame = 0; frame < frames; ++frame) {
+        for (int frame = 0; frame < simulationFrames; ++frame) {
             cyclePhase += cycleAdvance;
             cyclePhase -= std::floor(cyclePhase);
 
@@ -144,8 +155,10 @@ struct EngineSoundModel {
             synthesizer.writeInput(channelInput.data());
         }
 
-        synthesizer.endInputBlock();
-        synthesizer.renderAudio();
+        if (simulationFrames > 0) {
+            synthesizer.endInputBlock();
+            synthesizer.renderAudio();
+        }
         return synthesizer.readAudioOutput(frames, output.data());
     }
 
@@ -211,6 +224,8 @@ struct EngineSoundModel {
     }
 
     int sampleRate;
+    double simulationFrequency = 10000.0;
+    double inputFrameAccumulator = 0.0;
     int cylinders = 4;
     double displacementCubicInches = 122.0;
     double compressionRatio = 11.0;
@@ -261,6 +276,10 @@ TZ_EXPORT void tz_engine_configure(
 
 TZ_EXPORT void tz_engine_set_state(EngineSoundModel *engine, double rpm, double redline, double throttle) {
     if (engine) engine->setState(rpm, redline, throttle);
+}
+
+TZ_EXPORT void tz_engine_set_simulation_frequency(EngineSoundModel *engine, double frequency) {
+    if (engine) engine->setSimulationFrequency(frequency);
 }
 
 TZ_EXPORT int tz_engine_render(EngineSoundModel *engine, int frames) {

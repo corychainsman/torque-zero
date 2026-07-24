@@ -11,6 +11,7 @@ export type CarSpec = {
   redline: number
   idleRpm: number
   finalDrive: number
+  reverseGear: number
   gears: number[]
   dragArea: number
   torqueCurve: TorquePoint[]
@@ -28,6 +29,7 @@ export const CARS: CarSpec[] = [
     redline: 9000,
     idleRpm: 1100,
     finalDrive: 4.1,
+    reverseGear: 3.05,
     gears: [3.2, 2.18, 1.6, 1.24, 1.0, 0.82],
     dragArea: 0.57,
     torqueCurve: [
@@ -47,6 +49,7 @@ export const CARS: CarSpec[] = [
     redline: 7600,
     idleRpm: 900,
     finalDrive: 3.72,
+    reverseGear: 2.9,
     gears: [3.02, 2.07, 1.5, 1.17, 0.96, 0.78],
     dragArea: 0.61,
     torqueCurve: [
@@ -66,6 +69,7 @@ export const CARS: CarSpec[] = [
     redline: 6500,
     idleRpm: 800,
     finalDrive: 3.42,
+    reverseGear: 2.7,
     gears: [2.82, 1.92, 1.38, 1.08, 0.86, 0.7],
     dragArea: 0.67,
     torqueCurve: [

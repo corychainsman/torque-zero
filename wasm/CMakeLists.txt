@@ -94,7 +94,7 @@ if(EMSCRIPTEN)
     "-sFILESYSTEM=0"
     "-sALLOW_MEMORY_GROWTH=1"
     "-sEXPORTED_RUNTIME_METHODS=['HEAP16']"
-    "-sEXPORTED_FUNCTIONS=['_tz_engine_create','_tz_engine_destroy','_tz_engine_configure','_tz_engine_set_state','_tz_engine_render','_tz_engine_output','_tz_engine_firing_frequency','_tz_engine_exhaust_flow','_tz_engine_torque_ripple','_tz_engine_cylinder_count','_tz_engine_crank_angle','_tz_engine_cylinder_phase','_tz_engine_cylinder_pressure_psi','_tz_engine_cylinder_temperature_f','_tz_engine_cylinder_combustion','_tz_engine_intake_valve_lift','_tz_engine_exhaust_valve_lift','_tz_engine_air_flow_cfm','_tz_engine_air_fuel_ratio','_tz_engine_intake_pressure_psi','_tz_engine_exhaust_temperature_f']"
+    "-sEXPORTED_FUNCTIONS=['_tz_engine_create','_tz_engine_destroy','_tz_engine_configure','_tz_engine_set_state','_tz_engine_set_simulation_frequency','_tz_engine_render','_tz_engine_output','_tz_engine_firing_frequency','_tz_engine_exhaust_flow','_tz_engine_torque_ripple','_tz_engine_cylinder_count','_tz_engine_crank_angle','_tz_engine_cylinder_phase','_tz_engine_cylinder_pressure_psi','_tz_engine_cylinder_temperature_f','_tz_engine_cylinder_combustion','_tz_engine_intake_valve_lift','_tz_engine_exhaust_valve_lift','_tz_engine_air_flow_cfm','_tz_engine_air_fuel_ratio','_tz_engine_intake_pressure_psi','_tz_engine_exhaust_temperature_f']"
   )
   set_target_properties(engine_sim_wasm PROPERTIES
     OUTPUT_NAME "engine-sim"

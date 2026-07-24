@@ -59,9 +59,11 @@ export class EngineAudioController {
   private compressor?: DynamicsCompressorNode
   private worklet?: AudioWorkletNode
   private enabled = false
+  private pageActive = true
   private monitor = false
   private loading?: Promise<void>
   private tuning = DEFAULT_TUNING
+  private simulationFrequency = 10000
   private latestFrame: EngineAudioFrame = { rpm: 900, redline: 7600, throttle: 0 }
   private qualities: EngineQualities = EMPTY_QUALITIES
 
@@ -73,18 +75,18 @@ export class EngineAudioController {
     this.worklet?.port.postMessage({ type: "enabled", enabled: true })
     this.worklet?.port.postMessage({ type: "state", frame: this.latestFrame })
     await this.context?.resume()
-    if (this.output && this.context) {
-      this.output.gain.cancelScheduledValues(this.context.currentTime)
-      this.output.gain.setTargetAtTime(1, this.context.currentTime, 0.025)
-    }
+    this.updateOutputGain()
   }
 
   disable() {
     this.enabled = false
     this.worklet?.port.postMessage({ type: "enabled", enabled: false })
-    if (!this.output || !this.context) return
-    this.output.gain.cancelScheduledValues(this.context.currentTime)
-    this.output.gain.setTargetAtTime(0, this.context.currentTime, 0.025)
+    this.updateOutputGain()
+  }
+
+  setPageActive(active: boolean) {
+    this.pageActive = active
+    this.updateOutputGain()
   }
 
   async setWorkbenchActive(active: boolean) {
@@ -108,6 +110,11 @@ export class EngineAudioController {
   setTuning(tuning: EngineSoundTuning) {
     this.tuning = tuning
     this.configure(tuning)
+  }
+
+  setSimulationFrequency(frequency: number) {
+    this.simulationFrequency = Math.max(400, Math.min(400000, Math.round(frequency)))
+    this.worklet?.port.postMessage({ type: "simulation-frequency", frequency: this.simulationFrequency })
   }
 
   update(frame: EngineAudioFrame) {
@@ -158,6 +165,7 @@ export class EngineAudioController {
         if (data.type === "qualities") this.qualities = data.qualities as EngineQualities
         if (data.type === "error") console.error("Engine Simulator AudioWorklet failed", data.message)
       }
+      this.worklet.port.postMessage({ type: "simulation-frequency", frequency: this.simulationFrequency })
       this.worklet.connect(this.compressor).connect(this.output).connect(this.context.destination)
     })().finally(() => {
       this.loading = undefined
@@ -168,5 +176,11 @@ export class EngineAudioController {
 
   private configure(tuning: EngineSoundTuning) {
     this.worklet?.port.postMessage({ type: "configure", tuning })
+  }
+
+  private updateOutputGain() {
+    if (!this.output || !this.context) return
+    this.output.gain.cancelScheduledValues(this.context.currentTime)
+    this.output.gain.setTargetAtTime(this.enabled && this.pageActive ? 1 : 0, this.context.currentTime, 0.02)
   }
 }

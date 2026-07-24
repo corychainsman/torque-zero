@@ -10,6 +10,7 @@ class EngineSimProcessor extends AudioWorkletProcessor {
     this.frame = { rpm: 900, redline: 7600, throttle: 0 }
     this.qualityCountdown = 0
     this.tuning = null
+    this.simulationFrequency = 10000
     createEngineSimModule({
       instantiateWasm: (imports, receiveInstance) => {
         const instance = new WebAssembly.Instance(options.processorOptions.wasmModule, imports)
@@ -19,6 +20,7 @@ class EngineSimProcessor extends AudioWorkletProcessor {
     }).then((module) => {
       this.engineSim = module
       this.engine = module._tz_engine_create(sampleRate)
+      module._tz_engine_set_simulation_frequency(this.engine, this.simulationFrequency)
       if (this.tuning) this.configure(this.tuning)
       this.port.postMessage({ type: "ready" })
     }).catch((error) => {
@@ -31,6 +33,10 @@ class EngineSimProcessor extends AudioWorkletProcessor {
       if (data.type === "configure") {
         this.tuning = data.tuning
         if (this.engine) this.configure(this.tuning)
+      }
+      if (data.type === "simulation-frequency") {
+        this.simulationFrequency = Math.max(400, Math.min(400000, Math.round(data.frequency)))
+        if (this.engine) this.engineSim._tz_engine_set_simulation_frequency(this.engine, this.simulationFrequency)
       }
       if (data.type === "destroy") {
         this.engineSim?._tz_engine_destroy(this.engine)
@@ -53,6 +59,10 @@ class EngineSimProcessor extends AudioWorkletProcessor {
       tuning.ignitionTimingDegrees,
       tuning.volumetricEfficiency,
     )
+    // A cylinder-count change rebuilds the upstream synthesizer. Reapply the
+    // input rate so initial configuration and later DialKit changes are
+    // identical, even when configuration messages arrive in either order.
+    this.engineSim._tz_engine_set_simulation_frequency(this.engine, this.simulationFrequency)
   }
 
   process(_inputs, outputs) {

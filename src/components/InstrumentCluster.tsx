@@ -1,12 +1,12 @@
 const DIGIT_SEGMENTS: Record<string, string[]> = {
   "0": ["topLeft", "top", "topRight", "upperLeft", "upperRight", "lowerLeft", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
-  "1": ["topRight", "upperRight", "middleRight", "lowerRight", "bottomRight"],
+  "1": ["topRight", "upperRight", "lowerRight", "bottomRight"],
   "2": ["topLeft", "top", "topRight", "upperRight", "middleRight", "middle", "middleLeft", "lowerLeft", "bottomLeft", "bottom", "bottomRight"],
   "3": ["topLeft", "top", "topRight", "upperRight", "middleRight", "middle", "middleLeft", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
   "4": ["topLeft", "topRight", "upperLeft", "upperRight", "middleLeft", "middle", "middleRight", "lowerRight", "bottomRight"],
   "5": ["topLeft", "top", "topRight", "upperLeft", "middleLeft", "middle", "middleRight", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
   "6": ["topLeft", "top", "topRight", "upperLeft", "middleLeft", "middle", "middleRight", "lowerLeft", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
-  "7": ["topLeft", "top", "topRight", "upperRight", "middleRight", "lowerRight", "bottomRight"],
+  "7": ["topLeft", "top", "topRight", "upperRight", "lowerRight", "bottomRight"],
   "8": ["topLeft", "top", "topRight", "upperLeft", "upperRight", "middleLeft", "middle", "middleRight", "lowerLeft", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
   "9": ["topLeft", "top", "topRight", "upperLeft", "upperRight", "middleLeft", "middle", "middleRight", "lowerRight", "bottomLeft", "bottom", "bottomRight"],
 }
@@ -106,8 +106,8 @@ export function InstrumentCluster({
   const safeRedline = Math.max(1, redline)
   const safeInnerArc = Math.max(0, Math.min(80, Number.isFinite(innerArc) ? innerArc : 24))
   const safeOuterArcDelta = Math.max(14, Math.min(64, Number.isFinite(outerArcDelta) ? outerArcDelta : 28))
-  const safeLowBarWidth = Math.max(0.3, Math.min(1, Number.isFinite(lowBarWidth) ? lowBarWidth / 100 : 0.66))
-  const safeHighBarWidth = Math.max(0.3, Math.min(1, Number.isFinite(highBarWidth) ? highBarWidth / 100 : 0.94))
+  const safeLowBarWidth = Math.round(Math.max(1, Math.min(250, Number.isFinite(lowBarWidth) ? lowBarWidth : 10)))
+  const safeHighBarWidth = Math.round(Math.max(1, Math.min(250, Number.isFinite(highBarWidth) ? highBarWidth : 125)))
   const safeBarGap = Math.max(0.02, Math.min(0.8, Number.isFinite(barGap) ? barGap / 100 : 0.2))
   const rpmProgress = Math.max(0, Math.min(1, rpm / safeRedline))
   const redlineStart = 0.88
@@ -121,21 +121,32 @@ export function InstrumentCluster({
   const centerY = outerRadius + 4
   const totalAngle = halfAngle * 2
   const angularUnit = totalAngle / referenceBarCount
-  const averageBarWidth = angularUnit * (safeLowBarWidth + safeHighBarWidth) / 2
+  const averageBarWidth = angularUnit * (safeLowBarWidth + safeHighBarWidth) / 200
   const requestedGap = angularUnit * safeBarGap
-  const barCount = Math.max(8, Math.min(160, Math.round((totalAngle + requestedGap) / (averageBarWidth + requestedGap))))
-  const barWidths = Array.from({ length: barCount }, (_, index) => {
-    const progress = barCount === 1 ? 0 : index / (barCount - 1)
-    return angularUnit * (safeLowBarWidth + (safeHighBarWidth - safeLowBarWidth) * progress)
+  const widthsForCount = (count: number) => Array.from({ length: count }, (_, index) => {
+    const progress = count === 1 ? 0 : index / (count - 1)
+    const interpolatedWidth = safeLowBarWidth + (safeHighBarWidth - safeLowBarWidth) * progress
+    return angularUnit * Math.round(interpolatedWidth) / 100
   })
+  const packedWidth = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0)
+    + Math.max(0, widths.length - 1) * requestedGap
+  let barCount = Math.max(8, Math.min(240, Math.floor((totalAngle + requestedGap) / (averageBarWidth + requestedGap))))
+  let barWidths = widthsForCount(barCount)
+  while (barCount > 8 && packedWidth(barWidths) > totalAngle) {
+    barCount -= 1
+    barWidths = widthsForCount(barCount)
+  }
+  while (barCount < 240) {
+    const nextWidths = widthsForCount(barCount + 1)
+    if (packedWidth(nextWidths) > totalAngle) break
+    barCount += 1
+    barWidths = nextWidths
+  }
   const totalBarWidth = barWidths.reduce((sum, width) => sum + width, 0)
   const fittedGap = barCount > 1 ? Math.max(0, (totalAngle - totalBarWidth) / (barCount - 1)) : 0
-  let nextBarStart = -halfAngle
-  const barStarts = barWidths.map((width) => {
-    const start = nextBarStart
-    nextBarStart += width + fittedGap
-    return start
-  })
+  const barStarts = barWidths.map((_, index) => -halfAngle
+    + barWidths.slice(0, index).reduce((sum, width) => sum + width, 0)
+    + index * fittedGap)
   const activeBars = Math.round(rpmProgress * barCount)
   const viewHeight = safeOuterArcDelta + safeInnerArc + 24
 
